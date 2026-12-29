@@ -4,7 +4,7 @@ import { openSheet, closeSheet } from './sheet.js';
 import { miniDisk } from './disk.js';
 import {
   startOfDay, endOfDay, addDays, sameDay, dayLabel, shortDay, dayOffset, fmtTime, fmtSpan, isoDate, fromIsoDate,
-  esc, toast, vibrate, clamp, DAY,
+  esc, toast, vibrate, clamp, taskState, DAY,
 } from './util.js';
 
 let root, ctx;
@@ -117,7 +117,7 @@ function renderAgenda() {
       </button>
       <div class="ag-body" data-open-day="${d}">
         ${dayGoals.map((g) => `<span class="ag-goal" data-goal="${g.id}">🎯 ${esc(g.title)}</span>`).join('')}
-        ${shown.map((t) => `<span class="ag-task ${t.due <= now ? 'late' : ''}">${fmtTime(t.due)} ${esc(t.title)}${t.postponed ? ' ↷' : ''}</span>`).join('')}
+        ${shown.map((t) => `<span class="ag-task ${taskState(t, now)}">${fmtTime(t.due)} ${esc(t.title)}${t.postponed ? ' ↷' : ''}</span>`).join('')}
         ${open.length > 3 ? `<span class="ag-more">+${open.length - 3} autre${open.length - 3 > 1 ? 's' : ''}</span>` : ''}
         ${!dayGoals.length && !open.length ? `<span class="ag-empty">${dayTasks.length ? 'tout est arrivé ✓' : '—'}</span>` : ''}
       </div>

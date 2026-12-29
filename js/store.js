@@ -8,7 +8,7 @@ const DEFAULTS = () => ({
     alerts: true,      // bol chantant à 10 % + battement de cœur à la fin
     vibrate: true,     // vibration à 10 % et à la fin du timer
   },
-  // Tâche = point d'arrivée : { id, title, due (ms), originalDue (ms), postponed, done, doneAt }
+  // Tâche = point d'arrivée : { id, title, due (ms), duration (min, 60 si absent), originalDue (ms), postponed, done, doneAt }
   tasks: [],
   // Objectif = date-butoir : { id, title, due (ms, fin de journée), created (ms), done }
   goals: [],

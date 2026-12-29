@@ -3,7 +3,7 @@ import * as store from './store.js';
 import { createDisk } from './disk.js';
 import * as sound from './sound.js';
 import { playWarning, startHeartbeat } from './chimes.js';
-import { fmtClock, fmtMinutes, fmtTime, clamp, vibrate, toast, esc, MIN } from './util.js';
+import { fmtClock, fmtMinutes, fmtTime, clamp, vibrate, toast, esc, taskEnd, taskState, MIN } from './util.js';
 
 const MAX_MIN = 180;
 let root, disk, ctx;
@@ -216,22 +216,23 @@ function silenceAlarm() {
   frame(true);
 }
 
-/** Lance le timer jusqu'à l'heure d'arrivée d'une tâche. */
+/** Lance le timer jusqu'à l'heure d'arrivée d'une tâche, ou jusqu'à sa fin si elle est en cours. */
 export function startForTask(task) {
   const t = T();
   if (t.status === 'running' || t.status === 'paused') {
     if (!confirm('Un timer tourne déjà. Le remplacer ?')) return;
   }
-  const mins = Math.round((task.due - Date.now()) / MIN);
+  const current = taskState(task) === 'current';
+  const mins = Math.round(((current ? taskEnd(task) : task.due) - Date.now()) / MIN);
   if (mins < 1) {
-    toast("L'heure d'arrivée est passée : repousse-la d'abord.");
+    toast("Le temps prévu est écoulé : repousse-la d'abord.");
     return;
   }
   setMinutes = clamp(mins, 1, MAX_MIN);
   store.update((s) => { s.timer.status = 'idle'; s.timer.label = task.title; s.timer.taskId = task.id; });
   ctx.go('hour');
   act('start');
-  if (mins > MAX_MIN) toast(`Arrivée dans plus de 3 h : timer réglé sur 3 h.`);
+  if (mins > MAX_MIN) toast(`${current ? 'Fin' : 'Arrivée'} dans plus de 3 h : timer réglé sur 3 h.`);
 }
 
 // ---------- rendu ----------

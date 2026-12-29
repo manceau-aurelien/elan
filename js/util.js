@@ -86,6 +86,21 @@ export function fmtMinutes(min) {
   return m ? `${h} h ${String(m).padStart(2, '0')}` : `${h} h`;
 }
 
+// Une tâche commence à `due` et dure `duration` minutes (1 h si rien n'est précisé,
+// notamment pour les tâches créées avant l'ajout de la durée).
+export const DEFAULT_MINUTES = 60;
+
+export function taskEnd(task) {
+  return task.due + (task.duration || DEFAULT_MINUTES) * MIN;
+}
+
+/** 'done' | 'ahead' (pas encore l'heure) | 'current' (en cours) | 'late' (temps prévu écoulé) */
+export function taskState(task, now = Date.now()) {
+  if (task.done) return 'done';
+  if (task.due > now) return 'ahead';
+  return taskEnd(task) > now ? 'current' : 'late';
+}
+
 // "14:30" + jour -> timestamp
 export function atTime(dayTs, hhmm) {
   const [h, m] = hhmm.split(':').map(Number);

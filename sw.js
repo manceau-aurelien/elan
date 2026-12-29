@@ -1,6 +1,6 @@
 // Service worker d'Élan : met l'appli en cache pour qu'elle marche hors ligne.
 // Changer VERSION à chaque publication pour forcer la mise à jour.
-const VERSION = 'elan-v2';
+const VERSION = 'elan-v3';
 const FILES = [
   './',
   './index.html',

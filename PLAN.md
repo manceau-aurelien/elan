@@ -14,7 +14,7 @@ Trois échelles de temps qui s'emboîtent, avec un seul langage visuel : **le di
 | **Jour** | le *quoi* : où je dois arriver aujourd'hui | une ligne de 24 h, des destinations, la ligne « maintenant » |
 | **Semaine** | le *pourquoi* : l'objectif qui compte | aujourd'hui + 6 jours, un objectif à date fixe qui se rapproche |
 
-**Une tâche est un point d'arrivée**, pas un créneau de travail : « à 15 h, ce truc est fait ».
+**Une tâche est un point d'arrivée** : « à 15 h, j'y suis », avec un **temps prévu** (1 h par défaut). À 15 h elle est « en cours » ; elle n'est « dépassée » qu'une fois ce temps écoulé (choix d'Aurélien, 29/12/2026).
 Un objectif de la semaine est la même chose, à l'échelle des jours : « jeudi, j'y suis arrivé ».
 
 ## Écran Heure (V1)
@@ -48,7 +48,7 @@ Un objectif de la semaine est la même chose, à l'échelle des jours : « jeudi
 - Actions sur une tâche :
   - ✓ Arrivé ;
   - ↷ Repousser (+15 min, +30 min, +1 h, demain, heure au choix) ;
-  - ⏱ Lancer le timer ;
+  - ⏱ Lancer le timer (jusqu'à l'heure de la tâche, ou jusqu'à sa fin si elle est en cours) ;
   - modifier / supprimer.
 - **Repousser est marqué** (↷, ↷2…, avec l'heure prévue au départ) : ce n'est pas un échec, c'est « je continue ».
 

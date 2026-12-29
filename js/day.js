@@ -3,7 +3,7 @@ import * as store from './store.js';
 import { openSheet, closeSheet } from './sheet.js';
 import {
   startOfDay, addDays, sameDay, dayLabel, shortDay, fmtTime, fmtSpan, atTime, isoDate, fromIsoDate,
-  esc, toast, vibrate, MIN, HOUR,
+  esc, toast, vibrate, fmtMinutes, taskEnd, taskState, DEFAULT_MINUTES, MIN, HOUR,
 } from './util.js';
 
 let root, ctx;
@@ -124,7 +124,8 @@ function renderNext() {
   const el = root.querySelector('#d-next');
   const isToday = sameDay(day, now);
   const all = tasksOf(day).filter((t) => !t.done);
-  const late = isToday ? all.filter((t) => t.due <= now) : [];
+  const late = isToday ? all.filter((t) => taskState(t, now) === 'late') : [];
+  const current = isToday && all.some((t) => taskState(t, now) === 'current');
   const next = all.find((t) => t.due > now);
   let html = `<div class="day-title">${dayLabel(day, true)}</div>`;
   if (late.length) {
@@ -138,7 +139,7 @@ function renderNext() {
       <span class="ttl">${esc(next.title)}</span>
       <span class="when">${fmtTime(next.due)} · dans ${fmtSpan(next.due - now)}</span>
     </button>`;
-  } else if (!late.length) {
+  } else if (!late.length && !current) {
     html += `<div class="empty-note">${isToday ? "Aucune destination d'ici la fin de la journée." : 'Rien de prévu ce jour-là.'} Touche une heure pour en poser une.</div>`;
   }
   el.innerHTML = html;
@@ -182,15 +183,16 @@ function firstTaskHour(tasks, fallback) {
 }
 
 function taskChip(t, now) {
-  const late = !t.done && t.due <= now;
+  const state = taskState(t, now);
   let meta = fmtTime(t.due);
-  if (t.done) meta += ' · arrivé ✓';
-  else if (late) meta += ' · dépassée';
+  if (state === 'done') meta += ' · arrivé ✓';
+  else if (state === 'current') meta += ` · en cours, encore ${fmtSpan(taskEnd(t) - now)}`;
+  else if (state === 'late') meta += ' · dépassée';
   else if (t.due - now < 24 * HOUR) meta += ` · dans ${fmtSpan(t.due - now)}`;
   const post = t.postponed
     ? `<span class="post" title="Repoussée ${t.postponed} fois, prévue à ${fmtTime(t.originalDue)}">↷${t.postponed > 1 ? t.postponed : ''}</span>`
     : '';
-  return `<button class="task ${t.done ? 'done' : ''} ${late ? 'late' : ''}" data-task="${t.id}">
+  return `<button class="task ${state}" data-task="${t.id}">
     ${FLAG}<span class="t-main"><span class="t-title">${esc(t.title)}</span><span class="t-meta">${meta}</span></span>${post}
   </button>`;
 }
@@ -209,12 +211,19 @@ function dayOptions(selected) {
   return opts.join('');
 }
 
+function durationOptions(selected) {
+  const mins = [15, 30, 45, 60, 90, 120, 180, 240];
+  if (!mins.includes(selected)) mins.push(selected);
+  return mins.sort((a, b) => a - b)
+    .map((m) => `<option value="${m}" ${m === selected ? 'selected' : ''}>${fmtMinutes(m)}</option>`).join('');
+}
+
 export function openTaskForm(task, due) {
   const editing = !!task;
   const when = editing ? task.due : due;
   openSheet(`
     <h2>${editing ? 'Modifier la destination' : 'Nouvelle destination'}</h2>
-    <p class="sheet-sub">Où veux-tu être arrivé, et à quelle heure ?</p>
+    <p class="sheet-sub">Où veux-tu arriver, à quelle heure, et combien de temps ça prend ?</p>
     <form id="f-task" autocomplete="off">
       <label class="field"><span>Destination</span>
         <input name="title" required maxlength="120" placeholder="ex. Dossier envoyé" value="${editing ? esc(task.title) : ''}" autofocus>
@@ -223,6 +232,7 @@ export function openTaskForm(task, due) {
         <label class="field"><span>Arrivée à</span><input name="time" type="time" required value="${fmtTime(when)}"></label>
         <label class="field"><span>Jour</span><select name="day">${dayOptions(when)}</select></label>
       </div>
+      <label class="field"><span>Temps prévu</span><select name="duration">${durationOptions((editing && task.duration) || DEFAULT_MINUTES)}</select></label>
       <div class="sheet-actions">
         ${editing ? '<button type="button" class="danger" id="f-del">Supprimer</button>' : ''}
         <button type="submit" class="primary">${editing ? 'Enregistrer' : 'Poser le drapeau'}</button>
@@ -234,12 +244,13 @@ export function openTaskForm(task, due) {
       const title = String(f.get('title')).trim();
       if (!title) return;
       const newDue = atTime(fromIsoDate(String(f.get('day'))), String(f.get('time')));
+      const duration = Number(f.get('duration'));
       store.update((st) => {
         if (editing) {
           const t = st.tasks.find((x) => x.id === task.id);
-          if (t) { t.title = title; t.due = newDue; }
+          if (t) { t.title = title; t.due = newDue; t.duration = duration; }
         } else {
-          st.tasks.push({ id: store.uid(), title, due: newDue, originalDue: newDue, postponed: 0, done: false, created: Date.now() });
+          st.tasks.push({ id: store.uid(), title, due: newDue, duration, originalDue: newDue, postponed: 0, done: false, created: Date.now() });
         }
       });
       day = startOfDay(newDue);
@@ -259,10 +270,13 @@ export function openTaskForm(task, due) {
 
 export function openTaskActions(task) {
   const now = Date.now();
-  const late = !task.done && task.due <= now;
+  const state = taskState(task, now);
+  const late = state === 'late';
+  const end = taskEnd(task);
   let status;
   if (task.done) status = `Arrivé ✓ ${task.doneAt ? `à ${fmtTime(task.doneAt)}` : ''}`;
-  else if (late) status = `Prévue à ${fmtTime(task.due)} · dépassée de ${fmtSpan(now - task.due)}`;
+  else if (late) status = `Prévue de ${fmtTime(task.due)} à ${fmtTime(end)} · dépassée de ${fmtSpan(now - end)}`;
+  else if (state === 'current') status = `En cours jusqu'à ${fmtTime(end)} · encore ${fmtSpan(end - now)}`;
   else status = `Arrivée à ${fmtTime(task.due)} · dans ${fmtSpan(task.due - now)}`;
   const post = task.postponed
     ? `<p class="post-note">↷ Repoussée ${task.postponed} fois · prévue au départ ${dayLabel(task.originalDue).toLowerCase()} à ${fmtTime(task.originalDue)}</p>`
@@ -275,7 +289,7 @@ export function openTaskActions(task) {
       ${task.done
         ? '<button data-a="undo">Pas encore arrivé finalement</button>'
         : `<button data-a="done" class="primary">✓ Arrivé</button>
-           ${late ? '' : '<button data-a="timer">⏱ Timer jusqu\'à l\'arrivée</button>'}
+           ${late ? '' : '<button data-a="timer">⏱ Timer jusqu\'à ' + (state === 'current' ? 'la fin' : 'l\'arrivée') + '</button>'}
            <button data-a="postpone" class="${late ? 'primary-soft' : ''}">↷ Repousser</button>`}
       <button data-a="edit" class="ghost">Modifier</button>
     </div>`, (s) => {
