@@ -2,9 +2,15 @@
 const sheet = () => document.getElementById('sheet');
 const backdrop = () => document.getElementById('sheet-backdrop');
 let onCloseCb = null;
+let isOpen = false;
+let hideTimer = 0;
 
 export function openSheet(html, bind, onClose) {
   const s = sheet();
+  clearTimeout(hideTimer);
+  isOpen = true;
+  // Une étape d'historique, pour que le bouton Retour ferme le panneau et pas l'appli
+  if (!history.state?.sheet) history.pushState({ sheet: true }, '');
   s.innerHTML = `<div class="sheet-handle"></div>${html}`;
   s.hidden = false;
   backdrop().hidden = false;
@@ -19,10 +25,13 @@ export function openSheet(html, bind, onClose) {
 }
 
 export function closeSheet() {
+  if (!isOpen) return;
+  isOpen = false;
+  if (history.state?.sheet) history.back();
   const s = sheet();
   s.classList.remove('open');
   backdrop().classList.remove('open');
-  setTimeout(() => {
+  hideTimer = setTimeout(() => {
     s.hidden = true;
     backdrop().hidden = true;
     s.innerHTML = '';
@@ -34,6 +43,7 @@ export function closeSheet() {
 
 export function initSheet() {
   backdrop().addEventListener('click', closeSheet);
+  window.addEventListener('popstate', closeSheet);
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape' && !sheet().hidden) closeSheet();
   });

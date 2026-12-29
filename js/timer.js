@@ -9,7 +9,7 @@ const MAX_MIN = 180;
 let root, disk, ctx;
 let setMinutes = 15;
 let raf = 0;
-let lastFrame = 0;
+let wait = 0;
 let fillAnim = null;   // petite animation de remplissage au démarrage
 let wakeLock = null;
 let wakePending = false;
@@ -92,7 +92,8 @@ export function initTimer(el, navCtx) {
 
   document.addEventListener('visibilitychange', () => {
     syncWakeLock();
-    if (document.visibilityState === 'visible') { checkEnd(); frame(true); }
+    if (document.visibilityState === 'visible') { checkEnd(); frame(true); loop(); }
+    else stopLoop();
   });
 
   // Si l'écran allumé a été refusé, on retente au prochain toucher
@@ -115,7 +116,7 @@ export function initTimer(el, navCtx) {
 export function setVisible(v) {
   visible = v;
   if (v) { renderAll(); loop(); }
-  else cancelAnimationFrame(raf);
+  else stopLoop();
 }
 
 // ---------- états ----------
@@ -180,6 +181,8 @@ function checkEnd() {
   if (t.endAt <= Date.now()) return finish(false);
   // Alerte quand il ne reste plus que 10 %
   const rem = t.endAt - Date.now();
+  // Sur un autre onglet, le battement continue d'accélérer
+  if (!visible) sound.update(1 - rem / t.duration, rem);
   if (!t.warned && rem <= t.duration * 0.1) {
     store.update((s) => (s.timer.warned = true));
     if (rem > 3000) {
@@ -341,17 +344,24 @@ function frame(force) {
   if (t.status === 'running') sound.update(wear, rem);
 }
 
-function loop() {
+function stopLoop() {
   cancelAnimationFrame(raf);
-  const tick = (now) => {
+  clearTimeout(wait);
+}
+
+// L'écran reste allumé pendant tout le timer : on ne redessine que quand ça se voit
+// (à chaque seconde affichée, et entre-temps seulement si le disque bouge assez vite).
+function loop() {
+  stopLoop();
+  const tick = () => {
     const t = T();
-    if (!visible || (t.status !== 'running' && !fillAnim)) return;
-    if (fillAnim || now - lastFrame > 100) {
-      lastFrame = now;
-      frame();
-      checkEnd();
-    }
-    raf = requestAnimationFrame(tick);
+    if (!visible || document.hidden || (t.status !== 'running' && !fillAnim)) return;
+    frame();
+    checkEnd();
+    if (fillAnim) { raf = requestAnimationFrame(tick); return; }
+    const step = clamp(t.duration / 1600, 100, 1000);
+    const nextSecond = (remaining() % 1000) + 5;
+    wait = setTimeout(tick, Math.max(16, Math.min(step, nextSecond)));
   };
   raf = requestAnimationFrame(tick);
 }

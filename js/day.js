@@ -52,6 +52,7 @@ export function initDay(el, navCtx) {
   });
 
   root.querySelector('#d-next').addEventListener('click', (e) => {
+    if (e.target.closest('[data-late-list]')) { openLateList(); return; }
     const b = e.target.closest('[data-task]');
     if (!b) return;
     const task = store.get().tasks.find((t) => t.id === b.dataset.task);
@@ -75,7 +76,6 @@ export function setVisible(v) {
   visible = v;
   clearInterval(refreshTimer);
   if (v) {
-    if (startOfDay(day) < startOfDay()) day = startOfDay();
     scrollPending = true;
     render();
     refreshTimer = setInterval(render, 30000);
@@ -89,6 +89,8 @@ export function showDay(ts) {
 
 export function render() {
   if (!root || !visible) return;
+  // minuit est passé pendant que l'appli restait ouverte : on revient à aujourd'hui
+  if (day < startOfDay()) { day = startOfDay(); scrollPending = true; }
   renderChips();
   renderNext();
   renderTimeline();
@@ -102,6 +104,14 @@ function nextQuarter() {
 
 function tasksOf(ts) {
   return store.get().tasks.filter((t) => sameDay(t.due, ts)).sort((a, b) => a.due - b.due);
+}
+
+/** Tâches dépassées, y compris celles restées ouvertes les 7 derniers jours. */
+function lateTasks(now) {
+  const from = addDays(startOfDay(now), -7);
+  return store.get().tasks
+    .filter((t) => t.due >= from && taskState(t, now) === 'late')
+    .sort((a, b) => a.due - b.due);
 }
 
 function renderChips() {
@@ -124,13 +134,13 @@ function renderNext() {
   const el = root.querySelector('#d-next');
   const isToday = sameDay(day, now);
   const all = tasksOf(day).filter((t) => !t.done);
-  const late = isToday ? all.filter((t) => taskState(t, now) === 'late') : [];
+  const late = isToday ? lateTasks(now) : [];
   const current = isToday && all.some((t) => taskState(t, now) === 'current');
   const next = all.find((t) => t.due > now);
   let html = `<div class="day-title">${dayLabel(day, true)}</div>`;
   if (late.length) {
-    html += `<button class="late-banner" data-task="${late[0].id}">
-      ${late.length === 1 ? '1 arrivée dépassée' : `${late.length} arrivées dépassées`} : on repousse et on continue ↷
+    html += `<button class="late-banner" ${late.length === 1 ? `data-task="${late[0].id}"` : 'data-late-list'}>
+      ${late.length === 1 ? '1 arrivée dépassée' : `${late.length} arrivées dépassées`} : on repousse et on continue&nbsp;↷
     </button>`;
   }
   if (next) {
@@ -163,7 +173,7 @@ function renderTimeline() {
     }
     html += `<div class="hour ${past ? 'past' : ''} ${cur ? 'cur' : ''}" data-hour="${h}">
       <div class="h-label">${String(h).padStart(2, '0')}</div>
-      <div class="h-body">${nowLine}${inHour.map((t) => taskChip(t, now)).join('')}</div>
+      <div class="h-body ${inHour.length ? 'busy' : ''}">${nowLine}${inHour.map((t) => taskChip(t, now)).join('')}</div>
     </div>`;
   }
   const tl = root.querySelector('#d-timeline');
@@ -268,6 +278,24 @@ export function openTaskForm(task, due) {
   });
 }
 
+function openLateList() {
+  const late = lateTasks(Date.now());
+  openSheet(`
+    <h2>Arrivées dépassées</h2>
+    <p class="sheet-sub">Arrivé, ou on repousse et on continue.</p>
+    <div class="action-list">
+      ${late.map((t) => `<button data-id="${t.id}">${esc(t.title)}<small>${dayLabel(t.due)} · ${fmtTime(t.due)}</small></button>`).join('')}
+    </div>`, (s) => {
+    s.querySelector('.action-list').addEventListener('click', (e) => {
+      const b = e.target.closest('button[data-id]');
+      const task = b && store.get().tasks.find((t) => t.id === b.dataset.id);
+      if (!task) return;
+      closeSheet();
+      setTimeout(() => openTaskActions(task), 230);
+    });
+  });
+}
+
 export function openTaskActions(task) {
   const now = Date.now();
   const state = taskState(task, now);
@@ -326,13 +354,13 @@ export function openPostpone(task) {
   const opts = [
     ['+15 min', 15 * MIN], ['+30 min', 30 * MIN], ['+1 h', HOUR], ['+2 h', 2 * HOUR],
   ];
-  const tomorrow = atTime(addDays(startOfDay(task.due), 1), fmtTime(task.due));
+  const nextDay = atTime(addDays(startOfDay(base), 1), fmtTime(task.due));
   openSheet(`
     <h2>Repousser</h2>
     <p class="sheet-sub">« ${esc(task.title)} ». Ce n'est pas un arrêt, c'est la suite.</p>
     <div class="grid-btns">
       ${opts.map(([l, ms]) => `<button data-ts="${base + ms}">${l}<small>${fmtTime(base + ms)}</small></button>`).join('')}
-      <button data-ts="${Math.max(tomorrow, base + 15 * MIN)}">Demain<small>${fmtTime(tomorrow)}</small></button>
+      <button data-ts="${nextDay}">${dayLabel(nextDay)}<small>${fmtTime(nextDay)}</small></button>
     </div>
     <form id="f-post" class="row2 inline">
       <label class="field"><span>Ou à</span><input type="time" name="time" value="${fmtTime(base + HOUR)}"></label>

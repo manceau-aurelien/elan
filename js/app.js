@@ -147,6 +147,16 @@ function init() {
 
   show('hour');
 
+  // Retour dans l'appli : l'heure a tourné, on rafraîchit tout de suite
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) return;
+    day.render();
+    week.render();
+  });
+
+  // Demande au téléphone de ne pas effacer les données s'il manque de place
+  navigator.storage?.persist?.().catch(() => {});
+
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
     navigator.serviceWorker.register('./sw.js').catch(() => {});
   }

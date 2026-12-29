@@ -165,7 +165,7 @@ main {
 
 /* ---------- Jour ---------- */
 #view-day { display: flex; flex-direction: column; overflow: hidden; }
-.day-head { flex: none; padding: 0 14px 8px; border-bottom: 1px solid var(--line); }
+.day-head { flex: none; padding: 6px 14px 8px; border-bottom: 1px solid var(--line); }
 .day-chips { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .day-chips button {
   position: relative;
@@ -211,6 +211,8 @@ main {
   position: absolute; right: 14px; top: -10px; font-size: 11px; font-weight: 700;
   background: var(--accent); color: var(--accent-ink); padding: 1px 6px; border-radius: 6px;
 }
+
+.h-body.busy .now-line span { display: none; } /* sinon à moitié cachée par la carte */
 
 .task {
   position: relative; z-index: 2;
@@ -320,7 +322,8 @@ main {
 .sheet button.danger { color: #e98b6b; background: transparent; margin-right: auto; }
 .sheet button.ghost { background: transparent; color: var(--muted); }
 .action-list { display: flex; flex-direction: column; gap: 8px; }
-.action-list button { text-align: left; padding: 14px 16px; }
+.action-list button { text-align: left; padding: 14px 16px; overflow-wrap: anywhere; }
+.action-list small { display: block; font-weight: 500; font-size: 12px; color: var(--muted); }
 .grid-btns { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .grid-btns button { display: flex; flex-direction: column; align-items: center; padding: 12px 6px; }
 .grid-btns small { font-weight: 500; color: var(--muted); font-size: 12px; }
